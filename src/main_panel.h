@@ -54,6 +54,7 @@ class MainPanel : public NotifyConsumer {
   void fit_chart_range();
   void create_fans(json &temp_fans);
   void create_leds(json &leds);
+  void handle_print_cb(lv_event_t *event);
   void handle_homing_cb(lv_event_t *event);
   void handle_extrude_cb(lv_event_t *event);
   void handle_fanpanel_cb(lv_event_t *event);
@@ -70,6 +71,11 @@ class MainPanel : public NotifyConsumer {
 			       const char* text,
 			       lv_color_t color);
   
+  static void _handle_print_cb(lv_event_t *event) {
+    MainPanel *panel = (MainPanel*)event->user_data;
+    panel->handle_print_cb(event);
+  };
+
   static void _handle_homing_cb(lv_event_t *event) {
     MainPanel *panel = (MainPanel*)event->user_data;
     panel->handle_homing_cb(event);
@@ -143,6 +149,7 @@ class MainPanel : public NotifyConsumer {
 
   std::map<std::string, std::shared_ptr<SensorContainer>> sensors;
   
+  ButtonContainer print_btn;
   ButtonContainer homing_btn;
   ButtonContainer extrude_btn;
   ButtonContainer action_btn;

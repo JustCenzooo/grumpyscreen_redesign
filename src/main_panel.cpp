@@ -59,6 +59,7 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
   , actions_cont(create_row(main_cont))
   , temp_chart_box(lv_obj_create(main_cont))
   , temp_chart(lv_chart_create(temp_chart_box))
+  , print_btn(actions_cont, Icons::PRINT, "Print", &MainPanel::_handle_print_cb, this)
   , homing_btn(actions_cont, Icons::MOVE, "Homing", &MainPanel::_handle_homing_cb, this)
   , extrude_btn(actions_cont, Icons::EXTRUDE_IMG, "Extruder", &MainPanel::_handle_extrude_cb, this)
   , action_btn(actions_cont, Icons::FAN, "Fans", &MainPanel::_handle_fanpanel_cb, this)
@@ -154,8 +155,10 @@ void MainPanel::update_print_tab() {
   auto *buttons = lv_tabview_get_tab_btns(tabview);
   const auto index = lv_obj_get_index(print_tab);
   if (klipper_ready && !PrintPanel::printer_busy()) {
+    print_btn.enable();
     lv_btnmatrix_clear_btn_ctrl(buttons, index, LV_BTNMATRIX_CTRL_DISABLED);
   } else {
+    print_btn.disable();
     lv_btnmatrix_set_btn_ctrl(buttons, index, LV_BTNMATRIX_CTRL_DISABLED);
     if (lv_tabview_get_tab_act(tabview) == index) {
       show_home();
@@ -508,6 +511,14 @@ void MainPanel::layout_navigation() {
   lv_obj_align(stop, LV_ALIGN_BOTTOM_LEFT, 0, -bottom);
 }
 
+void MainPanel::handle_print_cb(lv_event_t *event) {
+  if (lv_event_get_code(event) == LV_EVENT_CLICKED) {
+    LOG_TRACE("clicked print");
+    lv_tabview_set_act(tabview, lv_obj_get_index(print_tab), LV_ANIM_OFF);
+    lv_event_send(tabview, LV_EVENT_VALUE_CHANGED, NULL);
+  }
+}
+
 void MainPanel::handle_homing_cb(lv_event_t *event) {
   if (lv_event_get_code(event) == LV_EVENT_CLICKED) {
     LOG_TRACE("clicked homing");
@@ -550,19 +561,38 @@ void MainPanel::create_main(lv_obj_t * parent) {
   // Temperature readings and graph line up on the left; the action column
   // matches the right-hand button columns on the fan and LED panels.
   static lv_coord_t grid_main_row_dsc[] = {LV_GRID_FR(42), LV_GRID_FR(58), LV_GRID_TEMPLATE_LAST};
-  static lv_coord_t grid_main_col_dsc[] = {LV_GRID_FR(1), (lv_coord_t)scale_w(84), LV_GRID_TEMPLATE_LAST};
+  static lv_coord_t grid_main_col_dsc[] = {LV_GRID_FR(1), (lv_coord_t)scale_w(170), LV_GRID_TEMPLATE_LAST};
 
   lv_obj_set_grid_dsc_array(main_cont, grid_main_col_dsc, grid_main_row_dsc);
 
   lv_obj_set_grid_cell(actions_cont, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 2);
-  lv_obj_set_flex_flow(actions_cont, LV_FLEX_FLOW_COLUMN);
-  for (ButtonContainer *b : {&homing_btn, &extrude_btn, &action_btn,
-                             &led_btn}) {
-    b->use_plain();
-    lv_obj_set_width(b->get_container(), LV_PCT(100));
-    lv_obj_set_height(b->get_container(), 0);
-    lv_obj_set_flex_grow(b->get_container(), 1);
-  }
+  // Big Print button on top, the four actions as a 2x2 block of cards below.
+  static lv_coord_t actions_col_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+  static lv_coord_t actions_row_dsc[] = {LV_GRID_FR(4), LV_GRID_FR(3), LV_GRID_FR(3), LV_GRID_TEMPLATE_LAST};
+  lv_obj_set_grid_dsc_array(actions_cont, actions_col_dsc, actions_row_dsc);
+
+  auto card = [](ButtonContainer &b, int col_pos, int col_span, int row_pos) {
+    b.use_plain();
+    auto *c = b.get_container();
+    lv_obj_set_grid_cell(c, LV_GRID_ALIGN_STRETCH, col_pos, col_span,
+                         LV_GRID_ALIGN_STRETCH, row_pos, 1);
+    lv_obj_set_style_bg_color(c, col(RAISED), 0);
+    lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(c, radius_lg(), 0);
+    lv_obj_set_style_bg_color(c, col(BORDER_DIM), LV_STATE_PRESSED);
+  };
+  card(print_btn, 0, 2, 0);
+  card(homing_btn, 0, 1, 1);
+  card(extrude_btn, 1, 1, 1);
+  card(action_btn, 0, 1, 2);
+  card(led_btn, 1, 1, 2);
+
+  auto *print_card = print_btn.get_container();
+  lv_obj_set_style_bg_color(print_card, theme_primary(), 0);
+  lv_obj_set_style_bg_color(print_card, col(RAISED), LV_STATE_DISABLED);
+  lv_obj_set_style_text_color(print_card, col(ON_PRIMARY), 0);
+  lv_obj_set_style_img_recolor(print_btn.get_button(), col(ON_PRIMARY), 0);
+  lv_obj_set_style_img_recolor_opa(print_btn.get_button(), LV_OPA_COVER, 0);
 
   lv_obj_clear_flag(temp_cont, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_add_style(temp_cont, &styles().row, 0);
