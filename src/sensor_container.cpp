@@ -128,7 +128,18 @@ void SensorContainer::use_card() {
   lv_obj_set_style_pad_row(sensor_cont, gap() / 2, 0);
   lv_obj_set_style_text_color(sensor_label, col(TEXT_DIM), 0);
   lv_obj_add_flag(value_label, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
-  lv_obj_set_style_text_font(value_label, scale_font(18), 0);
+#if LV_FONT_MONTSERRAT_40
+  lv_obj_set_style_text_font(value_label, &lv_font_montserrat_40, 0);
+#endif
+  // name on the left, the target as a pill in the card's top right corner
+  lv_obj_add_flag(divider_label, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_move_to_index(target_label, 2);
+  lv_obj_set_style_border_width(target_label, 0, 0);
+  lv_obj_set_style_bg_color(target_label, col(RAISED), 0);
+  lv_obj_set_style_bg_opa(target_label, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(target_label, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_pad_hor(target_label, gap(), 0);
+  lv_obj_set_style_pad_ver(target_label, gap() / 2, 0);
 
   lv_color_t color = lv_obj_get_style_border_color(sensor_cont, LV_PART_MAIN);
   bar = lv_bar_create(sensor_cont);
@@ -139,6 +150,13 @@ void SensorContainer::use_card() {
   lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_bg_color(bar, color, LV_PART_INDICATOR);
   update_bar();
+  show_readings();
+}
+
+void SensorContainer::show_readings() {
+  lv_label_set_text(value_label, fmt::format("{}°", value < 0 ? 0 : value).c_str());
+  lv_label_set_text(target_label,
+                    target > 0 ? fmt::format("Set {}°", target).c_str() : "Off");
 }
 
 // How far the reading is towards its target; without one, along a fixed scale.
@@ -167,16 +185,24 @@ void SensorContainer::set_enabled(bool enabled) {
 void SensorContainer::update_target(int new_target) {
   if (new_target >= 0 && new_target != target) {
     target = new_target;
-    lv_label_set_text(target_label, fmt::format("{}", new_target).c_str());
-    update_bar();
+    if (bar != NULL) {
+      show_readings();
+      update_bar();
+    } else {
+      lv_label_set_text(target_label, fmt::format("{}", new_target).c_str());
+    }
   }
 }
 
 void SensorContainer::update_value(int new_value) {
   if (value != new_value) {
     value = new_value;
-    lv_label_set_text(value_label, fmt::format("{}", new_value).c_str());
-    update_bar();
+    if (bar != NULL) {
+      show_readings();
+      update_bar();
+    } else {
+      lv_label_set_text(value_label, fmt::format("{}", new_value).c_str());
+    }
   }
 }
 

@@ -52,6 +52,7 @@ class SensorContainer {
   lv_obj_t *target_label;
   lv_obj_t *bar = NULL;
   void update_bar();
+  void show_readings();
   int target;
   Numpad &numpad;
   std::string id;

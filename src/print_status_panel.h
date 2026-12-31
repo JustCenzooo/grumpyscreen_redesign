@@ -44,6 +44,7 @@ class PrintStatusPanel : public NotifyConsumer {
 
   FineTunePanel &get_finetune_panel();
   // the small printing chip shown on the main tab
+  void use_mini_card(lv_obj_t *replaced) { mini_print_status.use_card(replaced); }
   lv_obj_t *get_mini_status() { return mini_print_status.get_container(); }
 
  private:

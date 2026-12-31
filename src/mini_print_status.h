@@ -15,6 +15,8 @@ class MiniPrintStatus {
   void show();
   void hide();
   lv_obj_t *get_container();
+  // Turn into a large card that stands in for `replaced` while it is shown.
+  void use_card(lv_obj_t *replaced);
 
   void update_eta(std::string &eta_str);
   void update_status(std::string &status_str);
@@ -29,6 +31,9 @@ class MiniPrintStatus {
   lv_obj_t *status_label;
   std::string status;
   std::string eta;
+  lv_obj_t *replaced = NULL;
+  lv_obj_t *bar = NULL;
+  lv_obj_t *percent = NULL;
 };
 
 #endif //__MINI_PRINT_STATUS__

@@ -53,11 +53,46 @@ MiniPrintStatus::~MiniPrintStatus() {
 }
 
 
+void MiniPrintStatus::use_card(lv_obj_t *target) {
+  replaced = target;
+  lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_ROW_WRAP);
+  lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_border_width(cont, 0, 0);
+  lv_obj_set_style_radius(cont, radius_lg(), 0);
+  lv_obj_set_style_pad_all(cont, gap(), 0);
+  lv_obj_set_style_pad_row(cont, gap(), 0);
+  lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_add_flag(progress_bar, LV_OBJ_FLAG_HIDDEN);
+  lv_label_set_long_mode(status_label, LV_LABEL_LONG_WRAP);
+  lv_obj_set_height(status_label, LV_SIZE_CONTENT);
+
+  percent = lv_label_create(cont);
+  lv_label_set_text(percent, "0%");
+#if LV_FONT_MONTSERRAT_40
+  lv_obj_set_style_text_font(percent, &lv_font_montserrat_40, 0);
+#endif
+  lv_obj_move_to_index(percent, 1);
+
+  bar = lv_bar_create(cont);
+  lv_obj_add_flag(bar, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+  lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_size(bar, LV_PCT(100), scale_r(8));
+  lv_obj_set_style_bg_color(bar, col(SURFACE), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_set_style_bg_color(bar, theme_primary(), LV_PART_INDICATOR);
+}
+
 void MiniPrintStatus::show() {
+  if (replaced != NULL) {
+    lv_obj_add_flag(replaced, LV_OBJ_FLAG_HIDDEN);
+  }
   lv_obj_clear_flag(cont, LV_OBJ_FLAG_HIDDEN);
 }
 
 void MiniPrintStatus::hide() {
+  if (replaced != NULL) {
+    lv_obj_clear_flag(replaced, LV_OBJ_FLAG_HIDDEN);
+  }
   lv_obj_add_flag(cont, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -77,18 +112,22 @@ void MiniPrintStatus::update_status(std::string &status_str) {
 
 void MiniPrintStatus::update_progress(int p) {
   lv_arc_set_value(progress_bar, p);
+  if (bar != NULL) {
+    lv_bar_set_value(bar, p, LV_ANIM_OFF);
+    set_label_if_changed(percent, fmt::format("{}%", p).c_str());
+  }
 }
 
 void MiniPrintStatus::update_img(const std::string &img_path, size_t twidth) {
   // as tall as the two-line label beside it, so the row stays two lines high
   lv_obj_update_layout(status_label);
-  const lv_coord_t h = lv_obj_get_height(status_label);
+  const lv_coord_t h = bar != NULL ? scale_r(48) : lv_obj_get_height(status_label);
   lv_img_set_src(thumb, img_path.c_str());
   fit_img(thumb, h, h, 2 * LV_IMG_ZOOM_NONE);
 }
 
 void MiniPrintStatus::reset() {
-  lv_arc_set_value(progress_bar, 0);
+  update_progress(0);
 
   // free src
   lv_img_set_src(thumb, NULL);

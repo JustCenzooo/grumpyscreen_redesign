@@ -30,6 +30,16 @@ static int reclaimed_tab_bar_w() { return std::max(0, FULL_TAB_BAR_W - tab_bar_w
 // Stop uses the shared action icon sizing, so the drawn tab icons share its cap.
 static int nav_icon_px() { return std::min(action_icon_size(), std::max(40, tab_bar_w() * 2 / 3)); }
 
+// assets/redesign_icons.c
+LV_IMG_DECLARE(nav_folder);
+LV_IMG_DECLARE(ui_play);
+LV_IMG_DECLARE(ui_move);
+LV_IMG_DECLARE(ui_fan);
+LV_IMG_DECLARE(ui_light);
+LV_IMG_DECLARE(ui_light_off);
+LV_IMG_DECLARE(ui_nozzle);
+LV_IMG_DECLARE(ui_bed);
+
 MainPanel::MainPanel(KWebSocketClient &websocket,
 		     std::mutex &lock,
 		     SpoolmanPanel *sm,
@@ -59,11 +69,11 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
   , actions_cont(create_row(main_cont))
   , temp_chart_box(lv_obj_create(main_cont))
   , temp_chart(lv_chart_create(temp_chart_box))
-  , print_btn(actions_cont, Icons::PRINT, "Print", &MainPanel::_handle_print_cb, this)
-  , homing_btn(actions_cont, Icons::MOVE, "Homing", &MainPanel::_handle_homing_cb, this)
+  , print_btn(actions_cont, &ui_play, "Print", &MainPanel::_handle_print_cb, this)
+  , homing_btn(actions_cont, &ui_move, "Move", &MainPanel::_handle_homing_cb, this)
   , extrude_btn(actions_cont, Icons::EXTRUDE_IMG, "Extruder", &MainPanel::_handle_extrude_cb, this)
   , action_btn(actions_cont, Icons::FAN, "Fans", &MainPanel::_handle_fanpanel_cb, this)
-  , led_btn(actions_cont, Icons::LIGHT_IMG, "LED", &MainPanel::_handle_ledpanel_cb, this)
+  , led_btn(actions_cont, &ui_light, "LED", &MainPanel::_handle_ledpanel_cb, this)
   , emergency_btn(tabview, Icons::EMERGENCY, "Stop", &MainPanel::_handle_emergency_cb, this,
                   "Emergency Stop", "Do you want to emergency stop?",
                   {"Back", "Emergency Stop"})
@@ -291,7 +301,7 @@ void MainPanel::consume(json &j) {
     }
   }
 
-  led_btn.set_image(led_panel.get_main_button_image());
+  led_btn.set_image(led_panel.get_main_button_image() == Icons::LIGHT_OFF ? &ui_light_off : &ui_light);
 }
 
 static void scroll_begin_event(lv_event_t * e) {
@@ -310,7 +320,7 @@ const lv_img_dsc_t *MainPanel::tab_icon(uint16_t id) const {
     return Icons::NAV_HOME;
   }
   if (is(print_tab)) {
-    return Icons::PRINT;
+    return &nav_folder;
   }
   if (is(filament_tab)) {
     return filament_is_mmu ? Icons::NAV_SPOOL : Icons::NAV_SPOOLMAN;
@@ -545,7 +555,7 @@ void MainPanel::handle_ledpanel_cb(lv_event_t *event) {
   if (lv_event_get_code(event) == LV_EVENT_CLICKED) {
     LOG_TRACE("clicked led panel");
     led_panel.activate();
-    led_btn.set_image(led_panel.get_main_button_image());
+    led_btn.set_image(led_panel.get_main_button_image() == Icons::LIGHT_OFF ? &ui_light_off : &ui_light);
   }
 }
 
@@ -562,7 +572,7 @@ void MainPanel::create_main(lv_obj_t * parent) {
   // Temperature readings and graph line up on the left; the action column
   // matches the right-hand button columns on the fan and LED panels.
   static lv_coord_t grid_main_row_dsc[] = {LV_GRID_FR(42), LV_GRID_FR(58), LV_GRID_TEMPLATE_LAST};
-  static lv_coord_t grid_main_col_dsc[] = {(lv_coord_t)scale_w(156), (lv_coord_t)LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+  static lv_coord_t grid_main_col_dsc[] = {(lv_coord_t)scale_w(200), (lv_coord_t)LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
 
   lv_obj_set_grid_dsc_array(main_cont, grid_main_col_dsc, grid_main_row_dsc);
 
@@ -604,8 +614,11 @@ void MainPanel::create_main(lv_obj_t * parent) {
   lv_obj_set_grid_cell(temp_cont, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 2);
   // while printing, the status chip is the first row of the column (it is
   // hidden otherwise, and flex skips hidden children)
-  lv_obj_set_parent(print_status_panel.get_mini_status(), temp_cont);
-  lv_obj_move_to_index(print_status_panel.get_mini_status(), 0);
+  // while a print runs, its progress card takes the Print button's place
+  lv_obj_set_parent(print_status_panel.get_mini_status(), actions_cont);
+  lv_obj_set_grid_cell(print_status_panel.get_mini_status(), LV_GRID_ALIGN_STRETCH, 0, 2,
+                       LV_GRID_ALIGN_STRETCH, 0, 1);
+  print_status_panel.use_mini_card(print_btn.get_container());
 
   // Keep the keypad wide enough for its three columns of keys.
   lv_obj_update_layout(main_cont);
@@ -699,9 +712,9 @@ void MainPanel::create_sensors(json &temp_sensors) {
 
     const void* sensor_img = Icons::HEATER;
     if (key.rfind("extruder", 0) == 0) {
-      sensor_img = Icons::EXTRUDER;
+      sensor_img = &ui_nozzle;
     } else if (key == "heater_bed") {
-      sensor_img = Icons::BED;
+      sensor_img = &ui_bed;
     }
 
     lv_chart_series_t *temp_series =
@@ -742,7 +755,7 @@ void MainPanel::create_leds(json &leds) {
     led_btn.hide();
   }
   led_panel.init(leds);
-  led_btn.set_image(led_panel.get_main_button_image());
+  led_btn.set_image(led_panel.get_main_button_image() == Icons::LIGHT_OFF ? &ui_light_off : &ui_light);
 }
 
 void MainPanel::set_spoolman_available(bool available) {
