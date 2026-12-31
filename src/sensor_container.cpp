@@ -116,6 +116,41 @@ SensorContainer::~SensorContainer() {
   }
 }
 
+void SensorContainer::use_card() {
+  lv_obj_set_flex_flow(sensor_cont, LV_FLEX_FLOW_ROW_WRAP);
+  lv_obj_set_flex_align(sensor_cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                        LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_border_width(sensor_cont, 0, 0);
+  lv_obj_set_style_radius(sensor_cont, radius_lg(), 0);
+  lv_obj_set_style_bg_color(sensor_cont, col(SURFACE), 0);
+  lv_obj_set_style_bg_opa(sensor_cont, LV_OPA_COVER, 0);
+  lv_obj_set_style_pad_all(sensor_cont, gap(), 0);
+  lv_obj_set_style_pad_row(sensor_cont, gap() / 2, 0);
+  lv_obj_set_style_text_color(sensor_label, col(TEXT_DIM), 0);
+  lv_obj_add_flag(value_label, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+  lv_obj_set_style_text_font(value_label, scale_font(18), 0);
+
+  lv_color_t color = lv_obj_get_style_border_color(sensor_cont, LV_PART_MAIN);
+  bar = lv_bar_create(sensor_cont);
+  lv_obj_add_flag(bar, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+  lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_size(bar, LV_PCT(100), scale_r(5));
+  lv_obj_set_style_bg_color(bar, col(RAISED), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_set_style_bg_color(bar, color, LV_PART_INDICATOR);
+  update_bar();
+}
+
+// How far the reading is towards its target; without one, along a fixed scale.
+void SensorContainer::update_bar() {
+  if (bar == NULL) {
+    return;
+  }
+  const int full = target > 0 ? target : (id.rfind("extruder", 0) == 0 ? 300 : 100);
+  const int shown = value > full ? full : value;
+  lv_bar_set_value(bar, shown * 100 / full, LV_ANIM_OFF);
+}
+
 lv_obj_t *SensorContainer::get_sensor() {
   return sensor_cont;
 }
@@ -133,6 +168,7 @@ void SensorContainer::update_target(int new_target) {
   if (new_target >= 0 && new_target != target) {
     target = new_target;
     lv_label_set_text(target_label, fmt::format("{}", new_target).c_str());
+    update_bar();
   }
 }
 
@@ -140,6 +176,7 @@ void SensorContainer::update_value(int new_value) {
   if (value != new_value) {
     value = new_value;
     lv_label_set_text(value_label, fmt::format("{}", new_value).c_str());
+    update_bar();
   }
 }
 

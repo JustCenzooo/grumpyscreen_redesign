@@ -24,6 +24,8 @@ class SensorContainer {
   ~SensorContainer();
 
   lv_obj_t *get_sensor();
+  // Lay the reading out as a card: name, large value, progress bar.
+  void use_card();
   void set_enabled(bool enabled);
   void update_target(int new_target);
   void update_value(int new_value);
@@ -48,6 +50,8 @@ class SensorContainer {
   int value;
   lv_obj_t *divider_label;
   lv_obj_t *target_label;
+  lv_obj_t *bar = NULL;
+  void update_bar();
   int target;
   Numpad &numpad;
   std::string id;

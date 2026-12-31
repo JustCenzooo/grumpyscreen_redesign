@@ -369,7 +369,7 @@ void MainPanel::_draw_tab_icon(lv_event_t *e) {
   const bool disabled = lv_btnmatrix_has_btn_ctrl(lv_event_get_target(e), part->id,
                                                  LV_BTNMATRIX_CTRL_DISABLED);
   image.recolor = disabled ? col(DISABLED)
-                          : lv_tabview_get_tab_act(self->tabview) == part->id ? theme_primary() : col(TEXT);
+                          : lv_tabview_get_tab_act(self->tabview) == part->id ? col(ON_PRIMARY) : col(TEXT_DIM);
   lv_draw_img(part->draw_ctx, &image, &area, icon);
 }
 
@@ -437,7 +437,8 @@ void MainPanel::create_panel() {
   lv_obj_set_style_radius(tab_btns, 0, LV_PART_ITEMS);
   lv_obj_set_style_bg_opa(tab_btns, LV_OPA_TRANSP, LV_PART_ITEMS);
   // The selected tab keeps its grey wash; the draw callback colours the icon.
-  lv_obj_set_style_bg_opa(tab_btns, LV_OPA_20, LV_STATE_CHECKED | LV_PART_ITEMS);
+  lv_obj_set_style_bg_opa(tab_btns, LV_OPA_COVER, LV_STATE_CHECKED | LV_PART_ITEMS);
+  lv_obj_set_style_radius(tab_btns, radius_lg(), LV_STATE_CHECKED | LV_PART_ITEMS);
   lv_obj_set_style_bg_color(tab_btns, col(SELECTED), LV_STATE_CHECKED | LV_PART_ITEMS);
   lv_obj_set_style_outline_width(tab_btns, 0, LV_PART_ITEMS | LV_STATE_FOCUS_KEY);
   lv_obj_set_style_border_side(tab_btns, 0, LV_PART_ITEMS | LV_STATE_CHECKED);
@@ -561,14 +562,14 @@ void MainPanel::create_main(lv_obj_t * parent) {
   // Temperature readings and graph line up on the left; the action column
   // matches the right-hand button columns on the fan and LED panels.
   static lv_coord_t grid_main_row_dsc[] = {LV_GRID_FR(42), LV_GRID_FR(58), LV_GRID_TEMPLATE_LAST};
-  static lv_coord_t grid_main_col_dsc[] = {LV_GRID_FR(1), (lv_coord_t)scale_w(170), LV_GRID_TEMPLATE_LAST};
+  static lv_coord_t grid_main_col_dsc[] = {(lv_coord_t)scale_w(156), (lv_coord_t)LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
 
   lv_obj_set_grid_dsc_array(main_cont, grid_main_col_dsc, grid_main_row_dsc);
 
   lv_obj_set_grid_cell(actions_cont, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_STRETCH, 0, 2);
   // Big Print button on top, the four actions as a 2x2 block of cards below.
   static lv_coord_t actions_col_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-  static lv_coord_t actions_row_dsc[] = {LV_GRID_FR(4), LV_GRID_FR(3), LV_GRID_FR(3), LV_GRID_TEMPLATE_LAST};
+  static lv_coord_t actions_row_dsc[] = {LV_GRID_FR(8), LV_GRID_FR(5), LV_GRID_FR(5), LV_GRID_TEMPLATE_LAST};
   lv_obj_set_grid_dsc_array(actions_cont, actions_col_dsc, actions_row_dsc);
 
   auto card = [](ButtonContainer &b, int col_pos, int col_span, int row_pos) {
@@ -600,7 +601,7 @@ void MainPanel::create_main(lv_obj_t * parent) {
   lv_obj_set_flex_flow(temp_cont, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(temp_cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                         LV_FLEX_ALIGN_CENTER);
-  lv_obj_set_grid_cell(temp_cont, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
+  lv_obj_set_grid_cell(temp_cont, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 2);
   // while printing, the status chip is the first row of the column (it is
   // hidden otherwise, and flex skips hidden children)
   lv_obj_set_parent(print_status_panel.get_mini_status(), temp_cont);
@@ -658,6 +659,8 @@ void MainPanel::create_main(lv_obj_t * parent) {
   // the history scrolls under a finger, but a bar over the trace only clutters
   lv_obj_set_scrollbar_mode(temp_chart, LV_SCROLLBAR_MODE_OFF);
   lv_obj_scroll_to_x(temp_chart, LV_COORD_MAX, LV_ANIM_OFF);
+  // the temperature cards take the whole column; no graph on this layout
+  lv_obj_add_flag(temp_chart_box, LV_OBJ_FLAG_HIDDEN);
 }
 
 void MainPanel::create_sensors(json &temp_sensors) {
@@ -710,12 +713,13 @@ void MainPanel::create_sensors(json &temp_sensors) {
     sc->set_enabled(klipper_ready);
     if (many_sensors) {
       const int compact_trim = 2 * compact_amount / compact_range;
-      lv_obj_set_height(sc->get_sensor(), scale_r(34) - compact_trim);
+      lv_obj_set_height(sc->get_sensor(), scale_r(66) - compact_trim);
     } else {
       lv_obj_set_height(sc->get_sensor(), 0);
       lv_obj_set_flex_grow(sc->get_sensor(), 1);
-      lv_obj_set_style_min_height(sc->get_sensor(), scale_r(30), 0);
+      lv_obj_set_style_min_height(sc->get_sensor(), scale_r(66), 0);
     }
+    sc->use_card();
     sensors.insert({key, sc});
   }
 
