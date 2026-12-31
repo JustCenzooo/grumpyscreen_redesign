@@ -1,0 +1,31 @@
+name: build K1
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    container:
+      image: pellcorp/grumpydev:latest
+      options: --user 1001
+    env:
+      CROSS_COMPILE: mipsel-buildroot-linux-musl-
+      BUILD_DIR: build/mips
+      GUPPYSCREEN_VERSION: v2.0.0-448-moja
+      GUPPYSCREEN_BRANCH: main
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - run: make wpaclient
+      - run: make libhv.a
+      - run: make -j
+      - uses: actions/upload-artifact@v7
+        with:
+          name: grumpyscreen-k1
+          path: build/mips/bin/grumpyscreen
+          
