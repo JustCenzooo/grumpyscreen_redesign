@@ -7,11 +7,11 @@ GUPPYSCREEN_VERSION: v2.0.0-448
 GUPPYSCREEN_BRANCH: main
 
 ## Credits
-- [Grumpyscreen](https://github.com/pellcorp/grumpyscreen)
-- [Guppyscreen](https://github.com/ballaswag/guppyscreen)
-- [OpenKE](https://github.com/coreflake1/guppyscreen)
+- [Grumpyscreen][pellcorp](https://github.com/pellcorp/grumpyscreen)
+- [Guppyscreen][ballaswag](https://github.com/ballaswag/guppyscreen)
+- [OpenKE][coreflake1](https://github.com/coreflake1/guppyscreen)
 - [Material Design Icons](https://pictogrammers.com/library/mdi/)
 - [Material Design WebFont](https://github.com/Templarian/MaterialDesign-Webfont)
-- [Moonraker](https://github.com/Arksine/moonraker)  
-- [KlipperScreen](https://github.com/KlipperScreen/KlipperScreen)  
-- [Fluidd](https://github.com/fluidd-core/fluidd)  
+- [Moonraker][Arksine](https://github.com/Arksine/moonraker)  
+- [KlipperScreen][KlipperScreen](https://github.com/KlipperScreen/KlipperScreen)  
+- [Fluidd][Fluid-core](https://github.com/fluidd-core/fluidd)  
