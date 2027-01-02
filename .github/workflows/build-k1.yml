@@ -15,7 +15,7 @@ jobs:
     env:
       CROSS_COMPILE: mipsel-buildroot-linux-musl-
       BUILD_DIR: build/mips
-      GUPPYSCREEN_VERSION: v2.0.0-448-moja
+      GUPPYSCREEN_VERSION: v2.0.0-448-redesign
       GUPPYSCREEN_BRANCH: main
     steps:
       - uses: actions/checkout@v6
