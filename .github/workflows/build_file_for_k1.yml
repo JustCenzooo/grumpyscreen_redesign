@@ -1,4 +1,4 @@
-name: build K1
+name: build_file_for_k1
 
 on:
   workflow_dispatch:
