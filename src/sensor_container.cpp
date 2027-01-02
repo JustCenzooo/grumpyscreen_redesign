@@ -116,7 +116,7 @@ SensorContainer::~SensorContainer() {
   }
 }
 
-void SensorContainer::use_card() {
+void SensorContainer::use_card(bool compact) {
   lv_obj_set_flex_flow(sensor_cont, LV_FLEX_FLOW_ROW_WRAP);
   lv_obj_set_flex_align(sensor_cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                         LV_FLEX_ALIGN_CENTER);
@@ -127,13 +127,23 @@ void SensorContainer::use_card() {
   lv_obj_set_style_pad_all(sensor_cont, gap(), 0);
   lv_obj_set_style_pad_row(sensor_cont, gap() / 2, 0);
   lv_obj_set_style_text_color(sensor_label, col(TEXT_DIM), 0);
-  lv_obj_add_flag(value_label, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+  if (!compact) {
+    lv_obj_add_flag(value_label, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+  }
 #if LV_FONT_MONTSERRAT_40
   lv_obj_set_style_text_font(value_label, &lv_font_montserrat_40, 0);
 #endif
   // name on the left, the target as a pill in the card's top right corner
   lv_obj_add_flag(divider_label, LV_OBJ_FLAG_HIDDEN);
   lv_obj_move_to_index(target_label, 2);
+  if (compact) {
+    lv_obj_move_to_index(value_label, 2);
+    lv_obj_set_height(sensor_cont, LV_SIZE_CONTENT);
+    lv_obj_set_style_min_height(sensor_cont, 0, 0);
+    lv_obj_set_style_pad_ver(sensor_cont, gap() / 2, 0);
+    lv_obj_set_style_pad_row(sensor_cont, 0, 0);
+    lv_obj_set_style_pad_column(sensor_cont, gap(), 0);
+  }
   lv_obj_set_style_border_width(target_label, 0, 0);
   lv_obj_set_style_bg_color(target_label, col(RAISED), 0);
   lv_obj_set_style_bg_opa(target_label, LV_OPA_COVER, 0);
@@ -167,6 +177,16 @@ void SensorContainer::update_bar() {
   const int full = target > 0 ? target : (id.rfind("extruder", 0) == 0 ? 300 : 100);
   const int shown = value > full ? full : value;
   lv_bar_set_value(bar, shown * 100 / full, LV_ANIM_OFF);
+}
+
+void SensorContainer::on_card_tap(lv_event_cb_t cb, void *user_data) {
+  if (lv_obj_remove_event_cb(sensor_cont, &SensorContainer::_handle_edit)) {
+    lv_obj_add_flag(target_label, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(target_label, gap() * 2);
+    lv_obj_add_event_cb(target_label, &SensorContainer::_handle_edit, LV_EVENT_CLICKED, this);
+  }
+  lv_obj_add_flag(sensor_cont, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(sensor_cont, cb, LV_EVENT_CLICKED, user_data);
 }
 
 lv_obj_t *SensorContainer::get_sensor() {

@@ -35,6 +35,8 @@ class SliderContainer {
 
   ~SliderContainer();
   lv_obj_t *get_container();
+  // the rounded-card look of the redesigned screens
+  void use_card();
   // the row height the panel gives it; Off and Max fill that height
   void set_height(lv_coord_t h);
   // how tall a row should be in a column of n rows beside three side tiles: one

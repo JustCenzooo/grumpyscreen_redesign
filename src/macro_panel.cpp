@@ -14,7 +14,7 @@
 
 using namespace Theme;
 
-static lv_coord_t grid_col_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1),
+static lv_coord_t grid_col_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1),
     LV_GRID_TEMPLATE_LAST};
 
 // FIXME - do we actually need all these icons for macros maybe we should only be supporting a subset
@@ -125,7 +125,7 @@ MacroPanel::MacroPanel(lv_obj_t *parent, std::function<void(const std::string &)
     return;
   }
 
-  const size_t cols = 4;
+  const size_t cols = 3;  // wide enough for long macro names
   row_dsc.assign((buttons.size() + cols - 1) / cols, LV_GRID_CONTENT);
   row_dsc.push_back(LV_GRID_TEMPLATE_LAST);
   lv_obj_set_grid_dsc_array(grid, grid_col_dsc, row_dsc.data());
@@ -133,10 +133,17 @@ MacroPanel::MacroPanel(lv_obj_t *parent, std::function<void(const std::string &)
   for (size_t i = 0; i < buttons.size(); i++) {
     lv_obj_t *tile = buttons[i]->get_container();
     buttons[i]->use_plain();
+    lv_obj_set_style_bg_color(tile, col(RAISED), 0);
+    lv_obj_set_style_bg_opa(tile, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(tile, radius_lg(), 0);
+    lv_obj_set_style_bg_color(tile, col(BORDER_DIM), LV_STATE_PRESSED);
     lv_obj_set_height(tile, scale_r(92));
     lv_obj_set_grid_cell(tile, LV_GRID_ALIGN_STRETCH, i % cols, 1,
                          LV_GRID_ALIGN_STRETCH, i / cols, 1);
   }
+  lv_obj_set_style_pad_all(grid, gap(), 0);
+  lv_obj_set_style_pad_row(grid, gap(), 0);
+  lv_obj_set_style_pad_column(grid, gap(), 0);
   manage_scroll(grid);
 }
 

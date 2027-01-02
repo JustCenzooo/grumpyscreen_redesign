@@ -1,3 +1,4 @@
+#include <cstring>
 #include "theme.h"
 #include <fmt/core.h>
 #include "config.h"
@@ -28,19 +29,26 @@ lv_color_t darken_filter_cb(const lv_color_filter_dsc_t *f, lv_color_t c, lv_opa
 
 }  // namespace
 
-// grumpyscreen.cfg is the one place the palette is spelled out, and every
-// deployment ships a complete one, so a key that is missing or unreadable is a
-// broken config, not something to paper over with a second copy of the colours
-// here. It is reported once and drawn magenta so it cannot be missed.
+// The redesign's palette is fixed here: [theme] in the config files is ignored.
 lv_color_t cfg_col(const char *key) {
-  const auto s = Config::get_instance()->get<std::string>(std::string("/theme/") + key);
-  char *end = NULL;
-  const unsigned long v = std::strtoul(s.c_str(), &end, 16);
-  if (s.empty() || end == s.c_str() || *end != '\0') {
-    LOG_ERROR("[theme] {}: '{}' is not a hex colour like 0x2196F3", key, s);
-    return lv_color_hex(0xFF00FF);
+  static const struct { const char *key; uint32_t rgb; } palette[] = {
+    {"primary_colour", 0x4CC2FF},    {"secondary_colour", 0xF44336},
+    {"bg_colour", 0x0F1318},         {"surface_colour", 0x1C222A},
+    {"raised_colour", 0x2A323D},     {"selected_colour", 0x4CC2FF},
+    {"border_colour", 0x2C343F},     {"border_dim_colour", 0x56616E},
+    {"text_colour", 0xF3F6F8},       {"text_dim_colour", 0x9AA8B6},
+    {"icon_colour", 0xF3F6F8},       {"disabled_colour", 0x6B7682},
+    {"on_primary_colour", 0x07131B}, {"danger_colour", 0xE5484D},
+    {"warning_colour", 0xFFA000},    {"success_colour", 0x388E3C},
+    {"info_colour", 0x1976D2},
+  };
+  for (const auto &entry : palette) {
+    if (std::strcmp(entry.key, key) == 0) {
+      return lv_color_hex(entry.rgb);
+    }
   }
-  return lv_color_hex(v);
+  LOG_ERROR("no colour named {}", key);
+  return lv_color_hex(0xFF00FF);
 }
 
 namespace {

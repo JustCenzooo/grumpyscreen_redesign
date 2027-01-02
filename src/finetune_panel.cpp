@@ -45,7 +45,7 @@ FineTunePanel::FineTunePanel(KWebSocketClient &websocket_client, std::mutex &l)
   lv_obj_set_grid_dsc_array(panel_cont, col_dsc, row_dsc);
 
   make_row(z,     0, Icons::HOME_Z,       "Z offset",         "0.0 mm");
-  make_row(pa,    1, Icons::PA_PLUS_IMG,  "Pressure adv.",    "0.0 mm/s");
+  make_row(pa,    1, Icons::PA_PLUS_IMG,  "PA",    "0.0 mm/s");
   make_row(speed, 2, Icons::SPEED_UP_IMG, "Speed",            "100%");
   make_row(flow,  3, Icons::FLOW_UP_IMG,  "Flow",             "100%");
 
@@ -60,6 +60,34 @@ FineTunePanel::FineTunePanel(KWebSocketClient &websocket_client, std::mutex &l)
   back_btn.use_plain();
   lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_STRETCH, 3, 1, LV_GRID_ALIGN_END, 4, 1);
   back_btn.match_height(panel_cont, multiplier_selector.get_container());
+
+  // the same cards as the other redesigned screens
+  auto surface = [](lv_obj_t *o, lv_color_t bg) {
+    lv_obj_set_style_bg_color(o, bg, 0);
+    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(o, 0, 0);
+    lv_obj_set_style_radius(o, radius_lg(), 0);
+  };
+  lv_obj_set_style_pad_row(panel_cont, gap(), 0);
+  lv_obj_set_style_pad_column(panel_cont, gap(), 0);
+  for (Row *r : {&z, &pa, &speed, &flow}) {
+    surface(r->card, col(SURFACE));
+    lv_obj_set_style_text_font(r->value, scale_font(18), 0);
+    for (lv_obj_t *b : {r->down, r->up, r->reset}) {
+      surface(b, col(RAISED));
+      lv_obj_set_style_bg_color(b, theme_primary(), LV_STATE_PRESSED);
+    }
+    lv_obj_set_style_text_color(r->reset, col(TEXT_DIM), 0);
+  }
+  for (Selector *sel : {&multiplier_selector, &step_selector}) {
+    lv_obj_t *c = sel->get_container();
+    surface(c, col(SURFACE));
+    lv_obj_set_style_pad_all(c, gap() / 2, 0);
+    lv_obj_set_style_bg_opa(sel->get_selector(), LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(sel->get_selector(), 0, 0);
+    lv_obj_set_style_text_color(sel->get_label(), col(TEXT_DIM), 0);
+  }
+  surface(back_btn.get_container(), col(RAISED));
 
   ws.register_notify_update(this);
 }

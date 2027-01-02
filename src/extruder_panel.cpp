@@ -7,6 +7,8 @@
 
 using namespace Theme;
 
+LV_IMG_DECLARE(ui_nozzle);  // assets/redesign_icons.c
+
 #include <algorithm>
 #include <cctype>
 #include <limits>
@@ -112,9 +114,9 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
 #ifndef COSMOS
   , load_header(create_row(load_tab))
   , extrude_header(create_row(extrude_tab))
-  , load_extruder_temp(ws, load_header, Icons::EXTRUDER, "Extruder", theme_secondary(), false, true, numpad,
+  , load_extruder_temp(ws, load_header, &ui_nozzle, "Extruder", theme_secondary(), false, true, numpad,
                        "extruder", NULL, NULL)
-  , extrude_extruder_temp(ws, extrude_header, Icons::EXTRUDER, "Extruder", theme_secondary(), false, true, numpad,
+  , extrude_extruder_temp(ws, extrude_header, &ui_nozzle, "Extruder", theme_secondary(), false, true, numpad,
                           "extruder", NULL, NULL)
   , load_extruder_dd(lv_dropdown_create(load_header))
   , extrude_extruder_dd(lv_dropdown_create(extrude_header))
@@ -184,6 +186,20 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
     lv_obj_set_grid_cell(content, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
   }
   style_embedded_tabview(tabview);
+  // two separate pills instead of one joined tab strip
+  lv_obj_t *tabs = lv_tabview_get_tab_btns(tabview);
+  lv_obj_set_style_bg_opa(tabs, LV_OPA_TRANSP, LV_PART_MAIN);
+  lv_obj_set_style_border_width(tabs, 0, LV_PART_MAIN);
+  lv_obj_set_style_pad_all(tabs, gap() / 2, LV_PART_MAIN);
+  lv_obj_set_style_pad_column(tabs, gap() * 2, LV_PART_MAIN);
+  lv_obj_set_style_radius(tabs, radius_lg(), LV_PART_ITEMS);
+  lv_obj_set_style_border_width(tabs, 0, LV_PART_ITEMS);
+  lv_obj_set_style_border_width(tabs, 0, LV_PART_ITEMS | LV_STATE_CHECKED);
+  lv_obj_set_style_bg_color(tabs, col(RAISED), LV_PART_ITEMS);
+  lv_obj_set_style_bg_opa(tabs, LV_OPA_COVER, LV_PART_ITEMS);
+  lv_obj_set_style_bg_color(tabs, theme_primary(), LV_PART_ITEMS | LV_STATE_CHECKED);
+  lv_obj_set_style_bg_opa(tabs, LV_OPA_COVER, LV_PART_ITEMS | LV_STATE_CHECKED);
+  lv_obj_set_style_text_color(tabs, col(ON_PRIMARY), LV_PART_ITEMS | LV_STATE_CHECKED);
 
   ButtonContainer *all_tiles[] = {&load_btn, &unload_btn, &extrude_btn, &retract_btn,
                                   &load_cooldown_btn, &load_back_btn,
@@ -237,6 +253,45 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
     // row plus the panel's padding: let the keys shrink into what it leaves.
     lv_obj_set_style_min_height(mid[r]->get_selector(), 0, 0);
     lv_obj_set_style_pad_bottom(mid[r]->get_container(), 0, 0);
+  }
+
+  // the same cards as the Move screen
+  for (ButtonContainer *b : all_tiles) {
+    lv_obj_t *c = b->get_container();
+    lv_obj_set_style_bg_color(c, col(RAISED), 0);
+    lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(c, radius_lg(), 0);
+    lv_obj_set_style_bg_color(c, col(BORDER_DIM), LV_STATE_PRESSED);
+  }
+  for (ButtonContainer *b : {&extrude_btn, &load_btn}) {
+    lv_obj_t *c = b->get_container();
+    lv_obj_set_style_bg_color(c, theme_primary(), 0);
+    lv_obj_set_style_bg_color(c, col(RAISED), LV_STATE_DISABLED);
+    lv_obj_set_style_text_color(c, col(ON_PRIMARY), 0);
+    lv_obj_set_style_img_recolor(b->get_button(), col(ON_PRIMARY), 0);
+    lv_obj_set_style_img_recolor_opa(b->get_button(), LV_OPA_COVER, 0);
+  }
+  for (lv_obj_t *column : {extrude_col, load_right_col, extrude_right_col}) {
+    lv_obj_set_style_pad_row(column, gap(), 0);
+  }
+  for (Selector *sel : {&load_temp_selector, &speed_selector, &length_selector,
+                        &extrude_temp_selector}) {
+    lv_obj_t *c = sel->get_container();
+    lv_obj_set_style_bg_color(c, col(SURFACE), 0);
+    lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(c, 0, 0);
+    lv_obj_set_style_radius(c, radius_lg(), 0);
+    lv_obj_set_style_pad_all(c, gap() / 2, 0);
+    lv_obj_set_style_bg_opa(sel->get_selector(), LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(sel->get_selector(), 0, 0);
+    lv_obj_set_style_text_color(sel->get_label(), col(TEXT_DIM), 0);
+  }
+  for (lv_obj_t *content : {load_cont, extrude_cont}) {
+    lv_obj_set_style_pad_row(content, gap() / 2, 0);
+    lv_obj_set_style_pad_column(content, gap(), 0);
+  }
+  for (SensorContainer *sensor : {&load_extruder_temp, &extrude_extruder_temp}) {
+    sensor->use_card(true);
   }
 
   ws.register_notify_update(this);

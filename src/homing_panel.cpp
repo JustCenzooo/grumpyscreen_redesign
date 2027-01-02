@@ -26,29 +26,111 @@ HomingPanel::HomingPanel(KWebSocketClient &websocket_client, std::mutex &lock)
   , distance_selector(homing_cont, "Move Distance (mm)",
 		     {".1", ".5", "1", "5", "10", "25", "50", ""}, 2, &HomingPanel::_handle_selector_cb, this)
 {
-  static lv_coord_t grid_main_row_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_CONTENT, LV_GRID_TEMPLATE_LAST};
-  static lv_coord_t grid_main_col_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1),
-    LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+  // Three rounded panels (XY cross, Z, actions) over the distance keys.
+  using namespace Theme;
+  static lv_coord_t main_col[] = {LV_GRID_FR(36), LV_GRID_FR(16), LV_GRID_FR(12), LV_GRID_TEMPLATE_LAST};
+  static lv_coord_t main_row[] = {LV_GRID_FR(1), LV_GRID_CONTENT, LV_GRID_TEMPLATE_LAST};
+  static lv_coord_t three[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+  static lv_coord_t one[] = {LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+  lv_obj_set_grid_dsc_array(homing_cont, main_col, main_row);
 
-  lv_obj_set_grid_dsc_array(homing_cont, grid_main_col_dsc, grid_main_row_dsc);
+  auto panel = [this](int column, lv_coord_t *cols) {
+    lv_obj_t *p = lv_obj_create(homing_cont);
+    lv_obj_set_grid_cell(p, LV_GRID_ALIGN_STRETCH, column, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
+    lv_obj_set_grid_dsc_array(p, cols, three);
+    lv_obj_set_style_bg_color(p, col(SURFACE), 0);
+    lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(p, 0, 0);
+    lv_obj_set_style_radius(p, radius_lg(), 0);
+    lv_obj_set_style_pad_all(p, gap() * 3 / 2, 0);
+    lv_obj_set_style_pad_row(p, gap() * 3 / 2, 0);
+    lv_obj_set_style_pad_column(p, gap() * 3 / 2, 0);
+    lv_obj_clear_flag(p, LV_OBJ_FLAG_SCROLLABLE);
+    return p;
+  };
+  lv_obj_t *xy = panel(0, three);
+  lv_obj_t *z = panel(1, one);
 
-  // Keep the XY movement cross and Z controls in two rows of four tiles.
-  ButtonContainer *tiles[] = {&home_all_btn, &y_up_btn, &home_xy_btn, &z_up_btn,
-                              &x_down_btn, &y_down_btn, &x_up_btn, &z_down_btn};
-  for (int i = 0; i < 8; i++) {
-    tiles[i]->use_plain();
-    lv_obj_set_grid_cell(tiles[i]->get_container(), LV_GRID_ALIGN_STRETCH, i % 4, 1, LV_GRID_ALIGN_STRETCH, i / 4, 1);
+  auto style = [](ButtonContainer &button) {
+    button.use_plain();
+    lv_obj_t *c = button.get_container();
+    lv_obj_set_style_bg_color(c, col(RAISED), 0);
+    lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(c, radius_lg(), 0);
+    lv_obj_set_style_bg_color(c, theme_primary(), LV_STATE_PRESSED);
+  };
+  auto key = [&style](ButtonContainer &button, lv_obj_t *parent, int column, int row) {
+    style(button);
+    lv_obj_t *c = button.get_container();
+    lv_obj_set_parent(c, parent);
+    lv_obj_set_grid_cell(c, LV_GRID_ALIGN_STRETCH, column, 1, LV_GRID_ALIGN_STRETCH, row, 1);
+    button.hide_label();
+    lv_obj_add_flag(button.get_button(), LV_OBJ_FLAG_HIDDEN);
+    lv_obj_t *label = lv_obj_get_child(c, 1);
+    lv_obj_clear_flag(label, LV_OBJ_FLAG_HIDDEN);
+    #if LV_FONT_MONTSERRAT_40
+    lv_obj_set_style_text_font(label, &lv_font_montserrat_40, 0);
+#else
+    lv_obj_set_style_text_font(label, scale_font(18), 0);
+#endif
+  };
+  key(y_up_btn, xy, 1, 0);
+  key(x_down_btn, xy, 0, 1);
+  key(x_up_btn, xy, 2, 1);
+  key(y_down_btn, xy, 1, 2);
+  key(z_up_btn, z, 0, 0);
+  key(z_down_btn, z, 0, 2);
+
+  // homing sits in the middle of the axes it homes
+  auto centre = [&style](ButtonContainer &button, lv_obj_t *parent, int column) {
+    style(button);
+    lv_obj_t *c = button.get_container();
+    lv_obj_set_parent(c, parent);
+    lv_obj_set_grid_cell(c, LV_GRID_ALIGN_STRETCH, column, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+    lv_obj_set_style_pad_all(c, 0, 0);
+    lv_obj_set_style_bg_color(c, theme_primary(), 0);
+    lv_obj_set_style_bg_color(c, col(RAISED), LV_STATE_DISABLED);
+    lv_obj_set_style_text_color(c, col(ON_PRIMARY), 0);
+    lv_obj_set_style_img_recolor(button.get_button(), col(ON_PRIMARY), 0);
+    lv_obj_set_style_img_recolor_opa(button.get_button(), LV_OPA_COVER, 0);
+  };
+  centre(home_xy_btn, xy, 1);
+  centre(home_all_btn, z, 0);
+
+  y_up_btn.set_label(LV_SYMBOL_UP "  Y");
+  y_down_btn.set_label(LV_SYMBOL_DOWN "  Y");
+  x_down_btn.set_label(LV_SYMBOL_LEFT "  X");
+  x_up_btn.set_label(LV_SYMBOL_RIGHT "  X");
+
+  // right edge: only Motors Off and Back
+  lv_obj_t *side = lv_obj_create(homing_cont);
+  lv_obj_set_grid_cell(side, LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 0, 2);
+  static lv_coord_t two[] = {(lv_coord_t)scale_r(58), LV_GRID_FR(1), (lv_coord_t)scale_r(58),
+    LV_GRID_TEMPLATE_LAST};
+  lv_obj_set_grid_dsc_array(side, one, two);
+  lv_obj_set_style_bg_opa(side, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_border_width(side, 0, 0);
+  lv_obj_set_style_pad_all(side, 0, 0);
+  lv_obj_set_style_pad_row(side, gap(), 0);
+  lv_obj_clear_flag(side, LV_OBJ_FLAG_SCROLLABLE);
+
+  ButtonContainer *actions[] = {&motoroff_btn, &back_btn};
+  for (int i = 0; i < 2; i++) {
+    style(*actions[i]);
+    lv_obj_t *c = actions[i]->get_container();
+    lv_obj_set_parent(c, side);
+    lv_obj_set_grid_cell(c, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, i * 2, 1);
   }
+  motoroff_btn.set_label("Motor Off");
 
-  // The selector fills the four movement columns. Motors Off and Back occupy
-  // the right lane, with Back aligned to the bottom of the selector.
   distance_selector.seat_at_row_bottom();
-  lv_obj_set_grid_cell(distance_selector.get_container(), LV_GRID_ALIGN_STRETCH, 0, 4, LV_GRID_ALIGN_END, 2, 1);
-  motoroff_btn.use_plain();
-  lv_obj_set_grid_cell(motoroff_btn.get_container(), LV_GRID_ALIGN_STRETCH, 4, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
-  back_btn.use_plain();
-  lv_obj_set_grid_cell(back_btn.get_container(), LV_GRID_ALIGN_STRETCH, 4, 1, LV_GRID_ALIGN_END, 2, 1);
-  back_btn.match_height(homing_cont, distance_selector.get_container());
+  lv_obj_t *dist = distance_selector.get_container();
+  lv_obj_set_grid_cell(dist, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_END, 1, 1);
+  lv_obj_set_style_bg_opa(dist, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_border_width(dist, 0, 0);
+  lv_obj_set_style_border_width(distance_selector.get_selector(), 0, 0);
+  lv_obj_set_style_bg_opa(distance_selector.get_selector(), LV_OPA_TRANSP, 0);
+  lv_obj_set_style_text_color(distance_selector.get_label(), col(TEXT_DIM), 0);
 
   ws.register_notify_update(this);
 }
@@ -138,15 +220,13 @@ void HomingPanel::foreground() {
       ? std::string(invert_env) == "true"
       : Config::get_instance()->get<bool>("/ui/invert_z_icon");
 
-  if (inverted) {
-    // UP arrow
-    z_up_btn.set_image(Icons::Z_FARTHER);
-    z_down_btn.set_image(Icons::Z_CLOSER);
-  } else {
-    // DOWN arrow
-    z_up_btn.set_image(Icons::Z_CLOSER);
-    z_down_btn.set_image(Icons::Z_FARTHER);
-  }
+  // Z+ moves the bed down unless the icons are configured the other way round
+  z_up_btn.set_label(inverted ? LV_SYMBOL_UP "  Z" : LV_SYMBOL_DOWN "  Z");
+  z_down_btn.set_label(inverted ? LV_SYMBOL_DOWN "  Z" : LV_SYMBOL_UP "  Z");
+  lv_obj_set_grid_cell(z_up_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1,
+                       LV_GRID_ALIGN_STRETCH, inverted ? 0 : 2, 1);
+  lv_obj_set_grid_cell(z_down_btn.get_container(), LV_GRID_ALIGN_STRETCH, 0, 1,
+                       LV_GRID_ALIGN_STRETCH, inverted ? 2 : 0, 1);
 
   lv_obj_move_foreground(homing_cont);
 }

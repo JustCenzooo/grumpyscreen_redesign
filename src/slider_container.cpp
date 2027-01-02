@@ -108,6 +108,29 @@ lv_obj_t *SliderContainer::get_container() {
   return cont;
 }
 
+void SliderContainer::use_card() {
+  lv_obj_set_style_bg_color(cont, col(SURFACE), 0);
+  lv_obj_set_style_bg_opa(cont, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(cont, 0, 0);
+  lv_obj_set_style_radius(cont, radius_lg(), 0);
+  lv_obj_set_style_pad_column(control_cont, gap() * 2, 0);
+  for (ButtonContainer *b : {&off_btn, &max_btn}) {
+    lv_obj_t *c = b->get_container();
+    lv_obj_set_style_bg_color(c, col(RAISED), 0);
+    lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(c, radius_lg(), 0);
+    lv_obj_set_style_bg_color(c, col(BORDER_DIM), LV_STATE_PRESSED);
+  }
+  lv_obj_set_style_text_color(label, col(TEXT_DIM), 0);
+  lv_obj_set_style_text_font(slider_value, scale_font(18), 0);
+  lv_obj_set_style_pad_row(slider_cont, gap(), 0);
+  lv_obj_set_style_height(slider, scale_r(8), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(slider, col(RAISED), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(slider, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_set_style_bg_color(slider, theme_primary(), LV_PART_INDICATOR);
+  lv_obj_set_style_bg_color(slider, theme_primary(), LV_PART_KNOB);
+}
+
 lv_coord_t SliderContainer::row_height(int n) {
   const int col_h = lv_disp_get_physical_ver_res(NULL) - 2 * gap();  // a screen root's content height
   return (n == 2 || n == 3) ? (col_h - (n - 1) * gap()) / n : (col_h - 2 * gap()) / 3;

@@ -39,6 +39,7 @@ LV_IMG_DECLARE(ui_light);
 LV_IMG_DECLARE(ui_light_off);
 LV_IMG_DECLARE(ui_nozzle);
 LV_IMG_DECLARE(ui_bed);
+LV_IMG_DECLARE(nav_mesh);
 
 MainPanel::MainPanel(KWebSocketClient &websocket,
 		     std::mutex &lock,
@@ -78,6 +79,10 @@ MainPanel::MainPanel(KWebSocketClient &websocket,
                   "Emergency Stop", "Do you want to emergency stop?",
                   {"Back", "Emergency Stop"})
 {
+  // Bed mesh gets its own entry in the left menu, below Tools
+  mesh_tab = lv_tabview_add_tab(tabview, " ");
+  bedmesh_panel = std::make_unique<BedMeshPanel>(ws, lock, mesh_tab);
+  lv_obj_move_to_index(mesh_tab, lv_obj_get_index(setting_tab));  // above Tools
   print_panel.print_started = [this] { show_home(); };
   emergency_btn.set_prompt_condition([] {
     return Config::get_instance()->get<bool>("/ui/prompt_emergency_stop");
@@ -328,6 +333,9 @@ const lv_img_dsc_t *MainPanel::tab_icon(uint16_t id) const {
   if (is(console_tab)) {
     return Icons::NAV_CONSOLE;
   }
+  if (is(mesh_tab)) {
+    return &nav_mesh;
+  }
   if (is(setting_tab)) {
     return Icons::NAV_TOOLS;
   }
@@ -425,6 +433,8 @@ void MainPanel::_tabview_event_cb(lv_event_t *e) {
     } else if (idx == lv_obj_get_index(self->setting_tab)) {
         self->setting_panel.select_first_tab();
         self->setting_panel.foreground();
+    } else if (idx == lv_obj_get_index(self->mesh_tab)) {
+        self->bedmesh_panel->open();
     }
 }
 
@@ -469,7 +479,7 @@ void MainPanel::create_panel() {
   lv_obj_set_style_bg_color(lv_scr_act(), col(BG), 0);
   lv_obj_set_style_bg_color(tabview, col(BG), 0);
   lv_obj_set_style_bg_opa(tabview, LV_OPA_COVER, 0);
-  for (lv_obj_t *tab : {main_tab, print_tab, console_tab, setting_tab, filament_tab}) {
+  for (lv_obj_t *tab : {main_tab, print_tab, console_tab, setting_tab, filament_tab, mesh_tab}) {
     if (tab == NULL) {
       continue;
     }
@@ -528,6 +538,17 @@ void MainPanel::handle_print_cb(lv_event_t *event) {
     lv_tabview_set_act(tabview, lv_obj_get_index(print_tab), LV_ANIM_OFF);
     lv_event_send(tabview, LV_EVENT_VALUE_CHANGED, NULL);
   }
+}
+
+void MainPanel::toggle_graph() {
+  if (!lv_obj_has_flag(temp_chart_box, LV_OBJ_FLAG_HIDDEN)) {
+    lv_obj_add_flag(temp_chart_box, LV_OBJ_FLAG_HIDDEN);
+    return;
+  }
+  lv_obj_clear_flag(temp_chart_box, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_move_foreground(temp_chart_box);
+  lv_obj_update_layout(temp_chart_box);
+  lv_obj_scroll_to_x(temp_chart, LV_COORD_MAX, LV_ANIM_OFF);  // newest readings
 }
 
 void MainPanel::handle_homing_cb(lv_event_t *event) {
@@ -636,8 +657,25 @@ void MainPanel::create_main(lv_obj_t * parent) {
   lv_obj_set_style_border_width(temp_chart_box, border_w(), 0);
   lv_obj_set_style_border_color(temp_chart_box, col(BORDER), 0);
   lv_obj_clear_flag(temp_chart_box, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_grid_cell(temp_chart_box, LV_GRID_ALIGN_STRETCH, 0, 1,
-                       LV_GRID_ALIGN_STRETCH, 1, 1);
+  // opened from a temperature card, over the buttons on the right
+  lv_obj_set_grid_cell(temp_chart_box, LV_GRID_ALIGN_STRETCH, 1, 1,
+                       LV_GRID_ALIGN_STRETCH, 0, 2);
+  for (lv_obj_t *o : {temp_chart_box, temp_chart}) {
+    lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(o, &MainPanel::_handle_graph_cb, LV_EVENT_CLICKED, this);
+  }
+  lv_obj_t *close = lv_btn_create(temp_chart_box);
+  lv_obj_add_flag(close, LV_OBJ_FLAG_IGNORE_LAYOUT);
+  lv_obj_set_size(close, scale_r(40), scale_r(40));
+  lv_obj_align(close, LV_ALIGN_TOP_LEFT, scale_w(12), -gap());  // newest readings are on the right
+  lv_obj_set_style_bg_color(close, col(RAISED), 0);
+  lv_obj_set_style_radius(close, radius_lg(), 0);
+  lv_obj_set_style_shadow_width(close, 0, 0);
+  lv_obj_add_event_cb(close, &MainPanel::_handle_graph_cb, LV_EVENT_CLICKED, this);
+  lv_obj_t *cross = lv_label_create(close);
+  lv_label_set_text(cross, LV_SYMBOL_CLOSE);
+  lv_obj_set_style_text_color(cross, col(TEXT), 0);
+  lv_obj_center(cross);
   // room for the tick labels, which lv_chart draws to the left of the plot
   const lv_coord_t tick_gutter = scale_w(30);
   lv_obj_set_style_pad_left(temp_chart_box, tick_gutter, 0);
@@ -672,7 +710,7 @@ void MainPanel::create_main(lv_obj_t * parent) {
   // the history scrolls under a finger, but a bar over the trace only clutters
   lv_obj_set_scrollbar_mode(temp_chart, LV_SCROLLBAR_MODE_OFF);
   lv_obj_scroll_to_x(temp_chart, LV_COORD_MAX, LV_ANIM_OFF);
-  // the temperature cards take the whole column; no graph on this layout
+  // hidden until a temperature card is tapped
   lv_obj_add_flag(temp_chart_box, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -733,6 +771,7 @@ void MainPanel::create_sensors(json &temp_sensors) {
       lv_obj_set_style_min_height(sc->get_sensor(), scale_r(66), 0);
     }
     sc->use_card();
+    sc->on_card_tap(&MainPanel::_handle_graph_cb, this);
     sensors.insert({key, sc});
   }
 

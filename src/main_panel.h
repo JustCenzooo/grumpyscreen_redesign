@@ -24,6 +24,9 @@
 #include <map>
 #include <memory>
 
+#include "bedmesh_panel.h"
+#include <memory>
+
 class MainPanel : public NotifyConsumer {
  public:
   MainPanel(KWebSocketClient &ws,
@@ -55,6 +58,10 @@ class MainPanel : public NotifyConsumer {
   void create_fans(json &temp_fans);
   void create_leds(json &leds);
   void handle_print_cb(lv_event_t *event);
+  void toggle_graph();
+  static void _handle_graph_cb(lv_event_t *event) {
+    static_cast<MainPanel *>(lv_event_get_user_data(event))->toggle_graph();
+  };
   void handle_homing_cb(lv_event_t *event);
   void handle_extrude_cb(lv_event_t *event);
   void handle_fanpanel_cb(lv_event_t *event);
@@ -128,6 +135,8 @@ class MainPanel : public NotifyConsumer {
   lv_obj_t *console_tab;
   ConsolePanel console_panel;
   lv_obj_t *setting_tab;
+  lv_obj_t *mesh_tab = NULL;
+  std::unique_ptr<BedMeshPanel> bedmesh_panel;
   SettingPanel setting_panel;
   lv_obj_t *main_cont;
   PrintStatusPanel print_status_panel;

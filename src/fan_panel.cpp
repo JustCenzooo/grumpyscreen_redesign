@@ -30,7 +30,19 @@ FanPanel::FanPanel(KWebSocketClient &websocket_client, std::mutex &lock)
     b->use_plain();
     lv_obj_set_width(b->get_container(), lv_pct(100));
     lv_obj_set_height(b->get_container(), action_tile_h());
+    lv_obj_t *c = b->get_container();
+    lv_obj_set_style_bg_color(c, col(RAISED), 0);
+    lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(c, radius_lg(), 0);
+    lv_obj_set_style_bg_color(c, col(BORDER_DIM), LV_STATE_PRESSED);
   }
+  lv_obj_set_style_pad_row(side_cont, gap(), 0);
+  lv_obj_set_style_pad_row(fans_cont, gap(), 0);
+  lv_obj_t *on = all_on_btn.get_container();
+  lv_obj_set_style_bg_color(on, theme_primary(), 0);
+  lv_obj_set_style_text_color(on, col(ON_PRIMARY), 0);
+  lv_obj_set_style_img_recolor(all_on_btn.get_button(), col(ON_PRIMARY), 0);
+  lv_obj_set_style_img_recolor_opa(all_on_btn.get_button(), LV_OPA_COVER, 0);
   ws.register_notify_update(this);
 }
 
@@ -90,6 +102,7 @@ void FanPanel::create_fans(json &f) {
   // measure whether they overflow; no row height or count is guessed anywhere
   const lv_coord_t row_h = SliderContainer::row_height(fans.size());
   for (auto &r : fans) {
+    r.second->use_card();
     r.second->set_height(row_h);
   }
   refresh_scroll(fans_cont);

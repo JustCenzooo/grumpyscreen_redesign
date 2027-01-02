@@ -107,6 +107,14 @@ static void run_command_async(const char *title, const std::string &cmd,
 }
 #endif
 
+// the rounded-card look of the redesigned screens
+static void card(lv_obj_t *o, lv_color_t bg) {
+  lv_obj_set_style_bg_color(o, bg, 0);
+  lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(o, 0, 0);
+  lv_obj_set_style_radius(o, Theme::radius_lg(), 0);
+}
+
 static void layout_tiles(lv_obj_t *cont, const std::vector<ButtonContainer *> &tiles) {
   static const size_t cols = 4;
   static lv_coord_t grid_col_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1),
@@ -117,6 +125,8 @@ static void layout_tiles(lv_obj_t *cont, const std::vector<ButtonContainer *> &t
 
   for (size_t i = 0; i < tiles.size(); i++) {
     tiles[i]->use_plain();
+    card(tiles[i]->get_container(), Theme::col(Theme::RAISED));
+    lv_obj_set_style_bg_color(tiles[i]->get_container(), Theme::col(Theme::BORDER_DIM), LV_STATE_PRESSED);
     lv_obj_set_height(tiles[i]->get_container(), Theme::scale_r(92));
     lv_obj_set_grid_cell(tiles[i]->get_container(), LV_GRID_ALIGN_STRETCH, i % cols, 1,
                          LV_GRID_ALIGN_STRETCH, i / cols, 1);
@@ -175,10 +185,12 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent)
   , restart_firmware_btn(actions_cont, Icons::FIRMWARE_IMG, "Firmware\nRestart", &SettingPanel::_handle_callback, this,
         "Firmware Restart", "Do you want to perform a firmware restart?", {"Back", "Firmware Restart"})
 #ifndef OS_ANDROID
-  , guppy_restart_btn(actions_cont, Icons::GUI_IMG, "Restart GUI", &SettingPanel::_handle_callback, this)
+  , guppy_restart_btn(actions_cont, Icons::GUI_IMG, "Restart GUI", &SettingPanel::_handle_callback, this,
+        "Restart GUI", "Do you want to restart the screen?", {"Back", "Restart GUI"})
   // The app has no use for the printer-side tools: it cannot zip the
   // printer's logs, and a phone has no stock firmware to switch a printer to
-  , support_zip_btn(actions_cont, Icons::SUPPORT_ZIP_IMG, "Create\nSupport ZIP", &SettingPanel::_handle_callback, this)
+  , support_zip_btn(actions_cont, Icons::SUPPORT_ZIP_IMG, "Create\nSupport ZIP", &SettingPanel::_handle_callback, this,
+        "Create Support ZIP", "Do you want to create a support ZIP?", {"Back", "Create"})
   , switch_to_stock_btn(actions_cont, Icons::SWITCH_STOCK_IMG, SWITCH_TO_STOCK_BUTTON_TEXT, &SettingPanel::_handle_callback, this,
           SWITCH_TO_STOCK_BUTTON_TITLE, SWITCH_TO_STOCK_BUTTON_PROMPT, {"Back", "Switch to Stock"})
   , factory_reset_btn(actions_cont, Icons::FACTORY_RESET_IMG, FACTORY_RESET_BUTTON_TEXT, &SettingPanel::_handle_callback, this,
@@ -192,6 +204,8 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent)
   , shutdown_host_btn(actions_cont, Icons::SHUTDOWN_IMG, "Shutdown\nHost", &SettingPanel::_handle_callback, this,
           "Shutdown host?", "Do you want to shutdown the host?", {"Back", "Shutdown Host"})
 #endif
+  , original_gui_btn(actions_cont, Icons::GUI_IMG, "Original\nGUI", &SettingPanel::_handle_callback, this,
+        "Original GUI", "Restore the original screen? Go back with GUI_REDESIGN in Fluidd.", {"Back", "Restore"})
   , total_print_time_label(nullptr)
 {
   // Restart Klipper asks Moonraker to restart the service, so it stays useful
@@ -211,11 +225,29 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent)
 #endif
   lv_obj_set_style_pad_all(about_tab, 0, 0);
   Theme::style_embedded_tabview(tabview);
+  // separate pills instead of one joined tab strip
+  lv_obj_t *tabs = lv_tabview_get_tab_btns(tabview);
+  lv_obj_set_style_bg_opa(tabs, LV_OPA_TRANSP, LV_PART_MAIN);
+  lv_obj_set_style_pad_all(tabs, Theme::gap() / 2, LV_PART_MAIN);
+  lv_obj_set_style_pad_column(tabs, Theme::gap(), LV_PART_MAIN);
+  lv_obj_set_style_radius(tabs, Theme::radius_lg(), LV_PART_ITEMS);
+  for (lv_style_selector_t part : {(lv_style_selector_t)LV_PART_ITEMS,
+                                   (lv_style_selector_t)(LV_PART_ITEMS | LV_STATE_CHECKED)}) {
+    const bool on = part & LV_STATE_CHECKED;
+    lv_obj_set_style_border_width(tabs, 0, part);
+    lv_obj_set_style_bg_opa(tabs, LV_OPA_COVER, part);
+    lv_obj_set_style_bg_color(tabs, on ? Theme::theme_primary() : Theme::col(Theme::RAISED), part);
+    lv_obj_set_style_text_color(tabs, Theme::col(on ? Theme::ON_PRIMARY : Theme::TEXT), part);
+  }
+  lv_obj_set_style_pad_all(actions_cont, Theme::gap(), 0);
+  lv_obj_set_style_pad_row(actions_cont, Theme::gap(), 0);
+  lv_obj_set_style_pad_column(actions_cont, Theme::gap(), 0);
 
   Config *conf = Config::get_instance();
   lv_obj_t *about_panel = lv_obj_create(about_cont);
   lv_obj_clear_flag(about_panel, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_add_style(about_panel, &Theme::styles().panel, 0);
+  card(about_panel, Theme::col(Theme::SURFACE));
   lv_obj_set_size(about_panel, LV_PCT(100), LV_PCT(100));
   lv_obj_set_flex_flow(about_panel, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(about_panel, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START,
@@ -236,6 +268,7 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent)
   lv_obj_t *settings_panel = lv_obj_create(settings_cont);
   lv_obj_clear_flag(settings_panel, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_add_style(settings_panel, &Theme::styles().panel, 0);
+  card(settings_panel, Theme::col(Theme::SURFACE));
   lv_obj_set_size(settings_panel, LV_PCT(100), LV_PCT(100));
   lv_obj_set_flex_flow(settings_panel, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(settings_panel, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START,
@@ -264,6 +297,8 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent)
   lv_obj_t *emergency_label = lv_label_create(emergency_text);
   lv_label_set_text(emergency_label, "Confirm emergency stop");
   lv_obj_add_style(emergency_label, &Theme::styles().dim_label, 0);
+  card(emergency_row, Theme::col(Theme::RAISED));
+  lv_obj_set_style_pad_all(emergency_row, Theme::gap(), 0);
   emergency_prompt_switch = lv_switch_create(emergency_row);
   if (conf->get<bool>("/ui/prompt_emergency_stop")) {
     lv_obj_add_state(emergency_prompt_switch, LV_STATE_CHECKED);
@@ -277,6 +312,13 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent)
   lv_obj_set_width(emergency_stop_warning, LV_PCT(100));
   lv_label_set_long_mode(emergency_stop_warning, LV_LABEL_LONG_WRAP);
   lv_obj_set_style_text_color(emergency_stop_warning, Theme::col(Theme::DANGER), 0);
+  // one compact row: text and a large switch, both centred
+  lv_obj_set_height(emergency_row, Theme::scale_r(48));
+  lv_obj_clear_flag(emergency_row, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_style_pad_ver(emergency_row, 0, 0);
+  lv_obj_set_style_pad_hor(emergency_row, Theme::gap() * 2, 0);
+  lv_obj_set_style_text_color(emergency_label, Theme::col(Theme::TEXT), 0);
+  lv_obj_set_size(emergency_prompt_switch, Theme::scale_r(56), Theme::scale_r(30));
   refresh_emergency_stop_warning();
 
   add_about_line(settings_panel, "Screen timeout", true);
@@ -334,6 +376,8 @@ SettingPanel::SettingPanel(KWebSocketClient &c, std::mutex &l, lv_obj_t *parent)
 #else
   action_tiles.push_back(&shutdown_host_btn);
 #endif
+
+  action_tiles.push_back(&original_gui_btn);
 
   layout_tiles(actions_cont, action_tiles);
 #endif
@@ -476,7 +520,9 @@ void SettingPanel::refresh_total_print_time() {
 void SettingPanel::handle_callback(lv_event_t *event) {
     if (lv_event_get_code(event) == LV_EVENT_CLICKED) {
       lv_obj_t *btn = lv_event_get_current_target(event);
-    if (btn == restart_klipper_btn.get_container()) {
+    if (btn == original_gui_btn.get_container()) {
+      ws.gcode_script("GUI_ORIGINAL");  // macro from gui_switch.cfg
+    } else if (btn == restart_klipper_btn.get_container()) {
       // Moonraker restarts the klipper service it manages (moonraker.asvc),
       // whatever runs it on this host: systemd, or the init scripts behind
       // the K1's supervisorctl

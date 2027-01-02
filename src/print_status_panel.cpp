@@ -15,6 +15,10 @@ using namespace Theme;
 
 double pi() { return std::atan(1)*4; }
 
+// assets/redesign_icons.c
+LV_IMG_DECLARE(ui_nozzle);
+LV_IMG_DECLARE(ui_bed);
+
 PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
 				   std::mutex &lock,
 				   lv_obj_t *mini_parent)
@@ -38,8 +42,8 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
   , progress_bar(lv_bar_create(pbar_cont))
   , progress_label(lv_label_create(pbar_cont))
   , detail_cont(lv_obj_create(status_cont))
-  , extruder_temp(detail_cont, Icons::EXTRUDER, "20")
-  , bed_temp(detail_cont, Icons::BED, "21")
+  , extruder_temp(detail_cont, &ui_nozzle, "20")
+  , bed_temp(detail_cont, &ui_bed, "21")
   , chamber_temp(detail_cont, Icons::HEATER, "")
   , print_speed(detail_cont, Icons::SPEED_UP_IMG, "0 mm/s")
   , z_offset(detail_cont, Icons::HOME_Z, "0.0 mm")
@@ -133,6 +137,84 @@ PrintStatusPanel::PrintStatusPanel(KWebSocketClient &websocket_client,
   //row 2
   lv_obj_set_grid_cell(buttons_cont, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 1, 1);
   
+  // the same cards as the other redesigned screens
+  auto surface = [](lv_obj_t *o, lv_color_t bg) {
+    lv_obj_set_style_bg_color(o, bg, 0);
+    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(o, 0, 0);
+    lv_obj_set_style_radius(o, radius_lg(), 0);
+  };
+  for (ImageLabel *chip : chips) {
+    surface(chip->get_container(), col(SURFACE));
+  }
+  // the readouts need more room than the preview, or three fan speeds get cut
+  static lv_coord_t cols[] = {LV_GRID_FR(3), LV_GRID_FR(5), LV_GRID_TEMPLATE_LAST};
+  lv_obj_set_grid_dsc_array(status_cont, cols, grid_main_row_dsc);
+  for (ImageLabel *chip : chips) {
+    lv_obj_set_style_pad_hor(chip->get_container(), gap() / 2, 0);
+    lv_obj_set_style_pad_column(chip->get_container(), gap() / 2, 0);
+  }
+  lv_obj_set_style_pad_row(detail_cont, gap() / 2, 0);
+  lv_obj_set_style_pad_column(detail_cont, gap() / 2, 0);
+  // temperatures as cards in the top row, the other readouts below in two columns
+  static lv_coord_t detail_cols[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1),
+    LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+  static lv_coord_t detail_rows[] = {LV_GRID_FR(9), LV_GRID_FR(4), LV_GRID_FR(4), LV_GRID_FR(4),
+    LV_GRID_FR(4), LV_GRID_TEMPLATE_LAST};
+  lv_obj_set_grid_dsc_array(detail_cont, detail_cols, detail_rows);
+  const bool has_chamber = !chamber_sensor_key_.empty();
+  const int temp_count = has_chamber ? 3 : 2;
+  const int temp_span = 6 / temp_count;
+  for (int i = 0; i < (int)chips.size(); i++) {
+    const bool temp = i < temp_count;
+    const int n = temp ? i : i - temp_count;
+    const bool alone = !temp && i + 1 == (int)chips.size() && n % 2 == 0;
+    lv_obj_set_grid_cell(chips[i]->get_container(),
+                         LV_GRID_ALIGN_STRETCH, temp ? n * temp_span : (n % 2) * 3,
+                         temp ? temp_span : (alone ? 6 : 3),
+                         LV_GRID_ALIGN_STRETCH, temp ? 0 : 1 + n / 2, 1);
+  }
+  extruder_temp.use_card("Extruder", theme_secondary(), 300);
+  bed_temp.use_card("Bed", lv_palette_main(LV_PALETTE_PURPLE), 100);
+  if (has_chamber) {
+    chamber_temp.use_card("Chamber", lv_palette_main(LV_PALETTE_BLUE), 80, false);
+  }
+
+  surface(thumbnail_cont, col(SURFACE));
+  lv_obj_set_style_pad_all(thumbnail_cont, gap(), 0);
+  lv_obj_set_style_pad_column(status_cont, gap(), 0);
+  lv_obj_set_style_pad_row(status_cont, gap(), 0);
+  lv_obj_set_style_pad_column(buttons_cont, gap(), 0);
+  for (ButtonContainer *b : {&finetune_btn, &objects_btn, &pause_btn, &resume_btn,
+                             &cancel_btn, &back_btn}) {
+    surface(b->get_container(), col(RAISED));
+    lv_obj_set_style_bg_color(b->get_container(), col(BORDER_DIM), LV_STATE_PRESSED);
+  }
+  for (ButtonContainer *b : {&pause_btn, &resume_btn}) {
+    lv_obj_t *c = b->get_container();
+    lv_obj_set_style_bg_color(c, theme_primary(), 0);
+    lv_obj_set_style_text_color(c, col(ON_PRIMARY), 0);
+    lv_obj_set_style_img_recolor(b->get_button(), col(ON_PRIMARY), 0);
+    lv_obj_set_style_img_recolor_opa(b->get_button(), LV_OPA_COVER, 0);
+  }
+  lv_obj_set_style_img_recolor(cancel_btn.get_button(), theme_secondary(), 0);
+  lv_obj_set_style_img_recolor_opa(cancel_btn.get_button(), LV_OPA_COVER, 0);
+
+  // a large percentage above the bar instead of small text on it
+  lv_obj_set_size(pbar_cont, LV_PCT(100), scale_r(44));
+  lv_obj_set_flex_flow(pbar_cont, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_flex_align(pbar_cont, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_row(pbar_cont, gap() / 2, 0);
+  lv_obj_move_to_index(progress_label, 0);
+  lv_obj_set_align(progress_label, LV_ALIGN_DEFAULT);
+#if LV_FONT_MONTSERRAT_40
+  lv_obj_set_style_text_font(progress_label, &lv_font_montserrat_40, 0);
+#endif
+  lv_obj_set_size(progress_bar, LV_PCT(100), scale_r(8));
+  lv_obj_set_style_bg_color(progress_bar, col(RAISED), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(progress_bar, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_set_style_bg_color(progress_bar, theme_primary(), LV_PART_INDICATOR);
+
   ws.register_notify_update(this);
 }
 
@@ -374,6 +456,14 @@ void PrintStatusPanel::consume(json &j) {
       extruder_temp.update_label(fmt::format("{} / {}", v.template get<int>(), extruder_target).c_str());
     } else {
       extruder_temp.update_label(fmt::format("{}", v.template get<int>()).c_str());
+    }
+  }
+
+  // updates only carry a target when it changes: ask the state for the first one
+  if (heater_bed_target < 0) {
+    const json t = State::get_instance()->get_data("/printer_state/heater_bed/target"_json_pointer);
+    if (t.is_number()) {
+      heater_bed_target = t.template get<int>();
     }
   }
 

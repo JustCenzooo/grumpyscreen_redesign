@@ -11,12 +11,19 @@ class ImageLabel {
   ~ImageLabel();
 
   lv_obj_t *get_container();
+  // Show a temperature as a card: name, large value, target and a bar.
+  // update_label() then takes "value" or "value / target".
+  void use_card(const char *name, lv_color_t color, int full_scale, bool has_target = true);
   void update_label(const char *value);
 
  private:
   lv_obj_t *cont;
   lv_obj_t *image;
   lv_obj_t *label;
+  lv_obj_t *target_label = NULL;
+  lv_obj_t *bar = NULL;
+  int scale = 100;
+  bool shows_target = true;
 };
 
 #endif // __IMAGE_LABEL_H__

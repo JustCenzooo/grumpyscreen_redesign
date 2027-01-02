@@ -142,7 +142,8 @@ PrintPanel::PrintPanel(KWebSocketClient &websocket, std::mutex &lock, PrintStatu
   lv_obj_add_style(file_dialog, &styles().popout_box, 0);
   lv_obj_set_style_text_font(file_dialog, scale_font(16), 0);
   lv_obj_clear_flag(file_dialog, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_size(file_dialog, std::min(popout_w(), scale_w(360)), std::min(popout_max_h(), scale_h(244)));
+  lv_obj_set_size(file_dialog, popout_w(), popout_max_h());
+  lv_obj_set_style_radius(file_dialog, radius_lg(), 0);
   lv_obj_center(file_dialog);
   static lv_coord_t rows[] = {LV_GRID_FR(1), 0, LV_GRID_TEMPLATE_LAST};
   rows[1] = scale_r(64);
@@ -152,10 +153,19 @@ PrintPanel::PrintPanel(KWebSocketClient &websocket, std::mutex &lock, PrintStatu
   ButtonContainer *actions[] = {&close_btn, &print_btn, &delete_btn};
   for (int c = 0; c < 3; c++) {
     actions[c]->use_plain();
-    actions[c]->hide_label();
+    lv_obj_t *card = actions[c]->get_container();
+    lv_obj_set_style_bg_color(card, col(RAISED), 0);
+    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(card, radius_lg(), 0);
+    lv_obj_set_style_bg_color(card, col(BORDER_DIM), LV_STATE_PRESSED);
     lv_obj_set_grid_cell(actions[c]->get_container(), LV_GRID_ALIGN_STRETCH, c, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
   }
   lv_obj_add_style(delete_btn.get_button(), &styles().icon_danger, 0);
+  lv_obj_set_style_bg_color(print_btn.get_container(), theme_primary(), 0);
+  lv_obj_set_style_bg_color(print_btn.get_container(), col(RAISED), LV_STATE_DISABLED);
+  lv_obj_set_style_text_color(print_btn.get_container(), col(ON_PRIMARY), 0);
+  lv_obj_set_style_img_recolor(print_btn.get_button(), col(ON_PRIMARY), 0);
+  lv_obj_set_style_img_recolor_opa(print_btn.get_button(), LV_OPA_COVER, 0);
 
   ws.register_notify_update(this);
   ws.register_method_callback("notify_filelist_changed", "PrintPanel",
@@ -465,7 +475,7 @@ void PrintPanel::show_files(int scroll_y) {
     file_order.push_back(entry->full_path);
   }
   lv_obj_update_layout(browser_view);
-  tile_columns = std::clamp(lv_obj_get_content_width(file_grid) / std::max(scale_r(95), 128), 3, 4);
+  tile_columns = 3;
   tile_width = (lv_obj_get_content_width(file_grid) - (tile_columns - 1) * gap()) / tile_columns;
   tile_height = std::max(scale_r(96), (lv_obj_get_content_height(file_grid) - gap()) / 2);
   // Small galleries retain their existing widgets. Large libraries use only
@@ -529,7 +539,9 @@ PrintPanel::FileTile PrintPanel::create_tile(int width, int height) {
   auto *tile = lv_obj_create(file_grid);
   lv_obj_add_style(tile, &styles().card, 0);
   lv_obj_add_style(tile, &styles().card_pressed, LV_STATE_PRESSED);
-  lv_obj_set_style_bg_color(tile, col(RAISED), 0);
+  lv_obj_set_style_bg_color(tile, col(SURFACE), 0);
+  lv_obj_set_style_border_width(tile, 0, 0);
+  lv_obj_set_style_radius(tile, radius_lg(), 0);
   lv_obj_set_style_pad_all(tile, 0, 0);
   lv_obj_set_style_pad_row(tile, 0, 0);
   lv_obj_set_style_clip_corner(tile, true, 0);
@@ -552,14 +564,14 @@ PrintPanel::FileTile PrintPanel::create_tile(int width, int height) {
   lv_obj_center(preview);
   auto *name = lv_label_create(tile);
   lv_obj_set_width(name, LV_PCT(100));
-  lv_obj_set_style_text_font(name, scale_font(12), 0);
-  lv_obj_set_height(name, lv_font_get_line_height(scale_font(12)) + scale_r(4));
+  lv_obj_set_style_text_font(name, scale_font(14), 0);
+  lv_obj_set_height(name, lv_font_get_line_height(scale_font(14)) + scale_r(4));
   lv_obj_set_style_pad_hor(name, scale_r(4), 0);
   lv_obj_set_style_pad_ver(name, scale_r(2), 0);
   lv_label_set_long_mode(name, LV_LABEL_LONG_CLIP);
   lv_obj_set_style_anim_speed(name, scale_r(30), 0);
   auto *footer = create_row(tile);
-  const auto *footer_font = scale_font(10);
+  const auto *footer_font = scale_font(12);
   lv_obj_clear_flag(footer, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_set_size(footer, LV_PCT(100), lv_font_get_line_height(footer_font) + gap());
   lv_obj_set_style_pad_hor(footer, scale_r(4), 0);

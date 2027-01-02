@@ -105,6 +105,36 @@ ConsolePanel::ConsolePanel(KWebSocketClient &websocket_client, std::mutex &lock,
         ws.gcode_script(gcode);
       });
 
+  // the rounded-card look of the redesigned screens
+  lv_obj_t *tabs = lv_tabview_get_tab_btns(tabview);
+  lv_obj_set_style_bg_opa(tabs, LV_OPA_TRANSP, LV_PART_MAIN);
+  lv_obj_set_style_pad_all(tabs, gap() / 2, LV_PART_MAIN);
+  lv_obj_set_style_pad_column(tabs, gap(), LV_PART_MAIN);
+  lv_obj_set_style_radius(tabs, radius_lg(), LV_PART_ITEMS);
+  for (lv_style_selector_t part : {(lv_style_selector_t)LV_PART_ITEMS,
+                                   (lv_style_selector_t)(LV_PART_ITEMS | LV_STATE_CHECKED)}) {
+    const bool on = part & LV_STATE_CHECKED;
+    lv_obj_set_style_border_width(tabs, 0, part);
+    lv_obj_set_style_bg_opa(tabs, LV_OPA_COVER, part);
+    lv_obj_set_style_bg_color(tabs, on ? theme_primary() : col(RAISED), part);
+    lv_obj_set_style_text_color(tabs, col(on ? ON_PRIMARY : TEXT), part);
+  }
+  lv_obj_set_style_pad_all(console_cont, gap(), 0);
+  lv_obj_set_style_pad_row(console_cont, gap(), 0);
+  lv_obj_set_style_pad_column(bottom_cont, gap(), 0);
+  for (lv_obj_t *o : {output, input}) {
+    lv_obj_set_style_bg_color(o, col(SURFACE), 0);
+    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(o, 0, 0);
+    lv_obj_set_style_radius(o, radius_lg(), 0);
+  }
+  lv_obj_set_height(input, scale_r(42));
+  lv_obj_set_style_pad_ver(input, (scale_r(42) - lv_font_get_line_height(input_font)) / 2, 0);
+  lv_obj_set_size(delete_btn.get_container(), scale_r(56), scale_r(42));
+  lv_obj_set_style_bg_color(delete_btn.get_container(), col(RAISED), 0);
+  lv_obj_set_style_bg_opa(delete_btn.get_container(), LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(delete_btn.get_container(), radius_lg(), 0);
+
   ws.set_gcode_sent_callback([this](const std::string &gcode) { append_gcode(gcode); });
   ws.register_method_callback("notify_gcode_response",
 			      "ConsolePanel",

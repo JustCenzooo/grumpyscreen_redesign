@@ -25,7 +25,10 @@ class SensorContainer {
 
   lv_obj_t *get_sensor();
   // Lay the reading out as a card: name, large value, progress bar.
-  void use_card();
+  // compact keeps name, value and target on one line, for a header strip
+  void use_card(bool compact = false);
+  // tapping the card runs `cb`; setting the temperature moves to the target pill
+  void on_card_tap(lv_event_cb_t cb, void *user_data);
   void set_enabled(bool enabled);
   void update_target(int new_target);
   void update_value(int new_value);

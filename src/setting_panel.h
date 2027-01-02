@@ -88,6 +88,7 @@ class SettingPanel {
   ButtonContainer shutdown_host_btn;
 #endif
 
+  ButtonContainer original_gui_btn;  // switches back to the stock build
   lv_obj_t *total_print_time_label;  // About tab
 };
 
